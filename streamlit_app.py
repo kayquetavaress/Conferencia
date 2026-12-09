@@ -1,5 +1,6 @@
 import io
 import hmac
+import re
 import sqlite3
 import tempfile
 from datetime import datetime
@@ -35,6 +36,17 @@ def _format_weight(value):
     return formatted.replace(",", "X").replace(".", ",").replace("X", ".")
 
 
+def _is_valid_material_code(value):
+    return bool(re.fullmatch(r"[0-9]{10}", value))
+
+
+def _is_valid_label_id(value):
+    normalized = value.upper()
+    return bool(re.fullmatch(r"[A-Z0-9]{11}", normalized)) and sum(
+        character.isalpha() for character in normalized
+    ) == 1
+
+
 def _admin_is_authenticated():
     return st.session_state.get("admin_authenticated") is True
 
@@ -67,11 +79,32 @@ def _logout_admin():
 
 
 def _register_current_bag():
+    material_code = st.session_state.get("material_code", "")
+    label_id = st.session_state.get("label_id", "")
+    if not _is_valid_material_code(material_code):
+        st.session_state["registration_feedback"] = (
+            "error",
+            "CÓDIGO DO MATERIAL INVÁLIDO. Informe exatamente 10 dígitos numéricos.",
+        )
+        return
+    if not _is_valid_label_id(label_id):
+        st.session_state["registration_feedback"] = (
+            "error",
+            "ID DA ETIQUETA INVÁLIDO. Informe 11 caracteres: 10 números e 1 letra.",
+        )
+        return
+    weight_input = st.session_state.get("weight_kg", "")
+    if not re.fullmatch(r"[0-9]{4}[.,][0-9]{2}", weight_input):
+        st.session_state["registration_feedback"] = (
+            "error",
+            "PESO INVÁLIDO. Use 4 dígitos, ponto ou vírgula e mais 2 dígitos (ex.: 1234,56).",
+        )
+        return
     try:
         bag_id, material, weight = register_bag(
-            st.session_state.get("material_code", ""),
-            st.session_state.get("weight_kg", ""),
-            label_id=st.session_state.get("label_id", ""),
+            material_code,
+            weight_input,
+            label_id=label_id,
         )
     except ValueError as error:
         st.session_state["registration_feedback"] = ("error", str(error))
@@ -83,7 +116,7 @@ def _register_current_bag():
     else:
         st.session_state["registration_feedback"] = (
             "success",
-            f"BAG REGISTRADO! Nº {bag_id} · ETIQUETA {st.session_state.get('label_id', '')} "
+            f"BAG REGISTRADO! Nº {bag_id} · ETIQUETA {label_id.upper()} "
             f"· {material['description']} · {_format_weight(weight)} KG",
         )
         st.session_state["material_code"] = ""
@@ -369,12 +402,15 @@ def _render_registration():
     code = st.text_input(
         "CÓDIGO DO MATERIAL",
         key="material_code",
+        max_chars=10,
+        help="Informe exatamente 10 dígitos numéricos.",
         on_change=_clear_registration_feedback,
-    ).strip()
+    )
+    code_is_valid = _is_valid_material_code(code)
 
     material = None
     material_lookup_error = None
-    if code:
+    if code and code_is_valid:
         try:
             material = database.find_material(code)
         except sqlite3.Error as error:
@@ -382,6 +418,8 @@ def _render_registration():
 
     if material_lookup_error:
         st.error(f"Não foi possível consultar o material: {material_lookup_error}")
+    elif code and not code_is_valid:
+        st.error("CÓDIGO DO MATERIAL INVÁLIDO. Informe exatamente 10 dígitos numéricos.")
     elif code and material is None:
         st.warning("MATERIAL NÃO CADASTRADO.")
     elif material and not material["active"]:
@@ -397,7 +435,9 @@ def _render_registration():
     st.text_input(
         "PESO (KG)",
         key="weight_kg",
-        placeholder="Ex.: 125,50",
+        placeholder="Ex.: 1234,56",
+        help="Informe 4 dígitos, ponto ou vírgula e mais 2 dígitos.",
+        max_chars=7,
         on_change=_clear_registration_feedback,
     )
 
@@ -405,12 +445,17 @@ def _render_registration():
         "ID DA ETIQUETA",
         key="label_id",
         placeholder="Bipe o código de barras da etiqueta",
+        help="Informe 11 caracteres: 10 números e 1 letra em qualquer posição.",
+        max_chars=11,
         on_change=_clear_registration_feedback,
     )
-    label_id = st.session_state.get("label_id", "").strip().upper()
+    label_id = st.session_state.get("label_id", "").upper()
+    label_id_is_valid = _is_valid_label_id(label_id)
     existing_label = None
     label_lookup_error = None
-    if label_id:
+    if label_id and not label_id_is_valid:
+        st.error("ID DA ETIQUETA INVÁLIDO. Informe 11 caracteres: 10 números e 1 letra.")
+    elif label_id:
         try:
             if database.label_id_is_registered(label_id):
                 existing_label = label_id
@@ -435,7 +480,8 @@ def _render_registration():
         disabled=(
             not bool(material and material["active"])
             or bool(material_lookup_error)
-            or not bool(label_id)
+            or not code_is_valid
+            or not label_id_is_valid
             or bool(existing_label)
             or bool(label_lookup_error)
         ),

@@ -58,15 +58,15 @@ class StreamlitAppTests(unittest.TestCase):
         self.assertFalse(
             any("A data e a hora serão preenchidas automaticamente." in item.value for item in app.success)
         )
-        app.text_input(key="weight_kg").set_value("125,50").run()
-        app.text_input(key="label_id").set_value("ETQ-UI-001").run()
+        app.text_input(key="weight_kg").set_value("0125,50").run()
+        app.text_input(key="label_id").set_value("12345A67890").run()
         app.button(key="register_bag_button").click().run()
 
         self.assertFalse(app.exception)
         self.assertEqual(len(database.query_bags()), 1)
-        self.assertEqual(database.query_bags()[0]["label_id"], "ETQ-UI-001")
+        self.assertEqual(database.query_bags()[0]["label_id"], "12345A67890")
 
-        app.text_input(key="label_id").set_value("etq-ui-001").run()
+        app.text_input(key="label_id").set_value("12345a67890").run()
         self.assertTrue(
             any("ETIQUETA JÁ REGISTRADA" in error.value for error in app.error)
         )
@@ -76,6 +76,56 @@ class StreamlitAppTests(unittest.TestCase):
         self.assertTrue(
             any("COMPOSTO PÓ ROSCAVEL" in item.value for item in app.markdown)
         )
+
+    def test_registration_requires_four_digits_and_two_decimal_digits(self):
+        app = self._run_app()
+        app.text_input(key="material_code").set_value("4000000416").run()
+        app.text_input(key="weight_kg").set_value("1234.56").run()
+        app.text_input(key="label_id").set_value("12345W67890").run()
+        app.button(key="register_bag_button").click().run()
+
+        self.assertFalse(app.exception)
+        self.assertEqual(len(database.query_bags()), 1)
+        self.assertEqual(database.query_bags()[0]["weight"], "1234.56")
+
+        app.text_input(key="material_code").set_value("4000000416").run()
+        app.text_input(key="weight_kg").set_value("123.45").run()
+        app.text_input(key="label_id").set_value("12345I67890").run()
+        app.button(key="register_bag_button").click().run()
+
+        self.assertFalse(app.exception)
+        self.assertEqual(len(database.query_bags()), 1)
+        self.assertTrue(
+            any("4 dígitos, ponto ou vírgula e mais 2 dígitos" in item.value for item in app.error)
+        )
+
+    def test_registration_requires_ten_digit_code_and_one_letter_in_label_id(self):
+        app = self._run_app()
+        app.text_input(key="material_code").set_value("400000416").run()
+        self.assertTrue(
+            any("exatamente 10 dígitos numéricos" in item.value for item in app.error)
+        )
+
+        app.text_input(key="material_code").set_value("400000041X").run()
+        self.assertTrue(
+            any("exatamente 10 dígitos numéricos" in item.value for item in app.error)
+        )
+
+        app.text_input(key="material_code").set_value("4000000416").run()
+        app.text_input(key="weight_kg").set_value("1234,56").run()
+        app.text_input(key="label_id").set_value("12345678901").run()
+        self.assertTrue(
+            any("11 caracteres: 10 números e 1 letra" in item.value for item in app.error)
+        )
+        self.assertTrue(app.button(key="register_bag_button").disabled)
+
+        app.text_input(key="label_id").set_value("A1234567890").run()
+        self.assertFalse(app.button(key="register_bag_button").disabled)
+        app.button(key="register_bag_button").click().run()
+
+        self.assertFalse(app.exception)
+        self.assertEqual(len(database.query_bags()), 1)
+        self.assertEqual(database.query_bags()[0]["label_id"], "A1234567890")
 
     def test_admin_pages_use_default_password_without_database_password(self):
         self.assertFalse(database.has_admin_password())
