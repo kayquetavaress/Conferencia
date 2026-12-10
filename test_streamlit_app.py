@@ -67,8 +67,9 @@ class StreamlitAppTests(unittest.TestCase):
         self.assertEqual(database.query_bags()[0]["label_id"], "12345A67890")
 
         app.text_input(key="label_id").set_value("12345a67890").run()
-        self.assertTrue(
-            any("ETIQUETA JÁ REGISTRADA" in error.value for error in app.error)
+        self.assertEqual(
+            [error.value for error in app.error],
+            ["ID DA ETIQUETA INVÁLIDO"],
         )
         self.assertTrue(app.button(key="register_bag_button").disabled)
 
@@ -95,37 +96,70 @@ class StreamlitAppTests(unittest.TestCase):
 
         self.assertFalse(app.exception)
         self.assertEqual(len(database.query_bags()), 1)
-        self.assertTrue(
-            any("4 dígitos, ponto ou vírgula e mais 2 dígitos" in item.value for item in app.error)
+        self.assertEqual([item.value for item in app.error], ["PESO ERRADO"])
+
+    def test_weight_accepts_both_requested_formats(self):
+        app = self._run_app()
+        app.text_input(key="material_code").set_value("4000000416").run()
+
+        app.text_input(key="weight_kg").set_value("1123.00").run()
+        app.text_input(key="label_id").set_value("123456789A").run()
+        app.button(key="register_bag_button").click().run()
+
+        self.assertFalse(app.exception)
+        app.text_input(key="material_code").set_value("4000000416").run()
+        app.text_input(key="weight_kg").set_value("1.149,00").run()
+        app.text_input(key="label_id").set_value("12345A67890").run()
+        app.button(key="register_bag_button").click().run()
+
+        self.assertFalse(app.exception)
+        self.assertEqual(
+            sorted(record["weight"] for record in database.query_bags()),
+            ["1123.00", "1149.00"],
         )
 
     def test_registration_requires_ten_digit_code_and_one_letter_in_label_id(self):
         app = self._run_app()
         app.text_input(key="material_code").set_value("400000416").run()
-        self.assertTrue(
-            any("exatamente 10 dígitos numéricos" in item.value for item in app.error)
-        )
+        self.assertEqual([item.value for item in app.error], ["CÓDIGO DE MATERIAL ERRADO"])
 
         app.text_input(key="material_code").set_value("400000041X").run()
-        self.assertTrue(
-            any("exatamente 10 dígitos numéricos" in item.value for item in app.error)
-        )
+        self.assertEqual(app.session_state["material_code"], "")
+        self.assertEqual([item.value for item in app.error], ["CÓDIGO DE MATERIAL ERRADO"])
 
         app.text_input(key="material_code").set_value("4000000416").run()
         app.text_input(key="weight_kg").set_value("1234,56").run()
         app.text_input(key="label_id").set_value("12345678901").run()
-        self.assertTrue(
-            any("11 caracteres: 10 números e 1 letra" in item.value for item in app.error)
-        )
+        self.assertEqual([item.value for item in app.error], ["ID DA ETIQUETA INVÁLIDO"])
         self.assertTrue(app.button(key="register_bag_button").disabled)
 
-        app.text_input(key="label_id").set_value("A1234567890").run()
+        app.text_input(key="label_id").set_value("1234567890").run()
+        self.assertEqual([item.value for item in app.error], ["ID DA ETIQUETA INVÁLIDO"])
+        self.assertTrue(app.button(key="register_bag_button").disabled)
+
+        app.text_input(key="label_id").set_value("A123456789").run()
         self.assertFalse(app.button(key="register_bag_button").disabled)
         app.button(key="register_bag_button").click().run()
 
         self.assertFalse(app.exception)
         self.assertEqual(len(database.query_bags()), 1)
-        self.assertEqual(database.query_bags()[0]["label_id"], "A1234567890")
+        self.assertEqual(database.query_bags()[0]["label_id"], "A123456789")
+
+    def test_invalid_barcode_does_not_remain_in_material_code_field(self):
+        app = self._run_app()
+        app.text_input(key="material_code").set_value("4000000416EXTRA").run()
+
+        self.assertFalse(app.exception)
+        self.assertEqual(app.session_state["material_code"], "")
+        self.assertEqual([item.value for item in app.error], ["CÓDIGO DE MATERIAL ERRADO"])
+
+        unknown_code = "9876543210"
+        self.assertIsNone(database.find_material(unknown_code))
+        app.text_input(key="material_code").set_value(unknown_code).run()
+
+        self.assertFalse(app.exception)
+        self.assertEqual(app.session_state["material_code"], "")
+        self.assertEqual([item.value for item in app.error], ["CÓDIGO DE MATERIAL ERRADO"])
 
     def test_admin_pages_use_default_password_without_database_password(self):
         self.assertFalse(database.has_admin_password())

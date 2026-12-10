@@ -14,6 +14,9 @@ from streamlit.errors import StreamlitSecretNotFoundError
 
 NEW_MATERIAL = "new"
 DEFAULT_ADMIN_PASSWORD = "10203040"
+INVALID_MATERIAL_CODE_MESSAGE = "CÓDIGO DE MATERIAL ERRADO"
+INVALID_LABEL_ID_MESSAGE = "ID DA ETIQUETA INVÁLIDO"
+INVALID_WEIGHT_MESSAGE = "PESO ERRADO"
 
 try:
     from inventario_desktop import database
@@ -42,9 +45,18 @@ def _is_valid_material_code(value):
 
 def _is_valid_label_id(value):
     normalized = value.upper()
-    return bool(re.fullmatch(r"[A-Z0-9]{11}", normalized)) and sum(
+    return bool(re.fullmatch(r"[A-Z0-9]{10,11}", normalized)) and sum(
         character.isalpha() for character in normalized
     ) == 1
+
+
+def _is_valid_weight(value):
+    return bool(
+        re.fullmatch(
+            r"(?:[0-9]{4}[.,][0-9]{2}|[0-9]\.[0-9]{3},[0-9]{2}|[0-9],[0-9]{3}\.[0-9]{2})",
+            value,
+        )
+    )
 
 
 def _admin_is_authenticated():
@@ -84,20 +96,20 @@ def _register_current_bag():
     if not _is_valid_material_code(material_code):
         st.session_state["registration_feedback"] = (
             "error",
-            "CÓDIGO DO MATERIAL INVÁLIDO. Informe exatamente 10 dígitos numéricos.",
+            INVALID_MATERIAL_CODE_MESSAGE,
         )
         return
     if not _is_valid_label_id(label_id):
         st.session_state["registration_feedback"] = (
             "error",
-            "ID DA ETIQUETA INVÁLIDO. Informe 11 caracteres: 10 números e 1 letra.",
+            INVALID_LABEL_ID_MESSAGE,
         )
         return
     weight_input = st.session_state.get("weight_kg", "")
-    if not re.fullmatch(r"[0-9]{4}[.,][0-9]{2}", weight_input):
+    if not _is_valid_weight(weight_input):
         st.session_state["registration_feedback"] = (
             "error",
-            "PESO INVÁLIDO. Use 4 dígitos, ponto ou vírgula e mais 2 dígitos (ex.: 1234,56).",
+            INVALID_WEIGHT_MESSAGE,
         )
         return
     try:
@@ -107,7 +119,16 @@ def _register_current_bag():
             label_id=label_id,
         )
     except ValueError as error:
-        st.session_state["registration_feedback"] = ("error", str(error))
+        message = str(error)
+        if "ETIQUETA" in message:
+            feedback_message = INVALID_LABEL_ID_MESSAGE
+        elif "PESO" in message:
+            feedback_message = INVALID_WEIGHT_MESSAGE
+        elif "MATERIAL" in message or "CÓDIGO" in message:
+            feedback_message = INVALID_MATERIAL_CODE_MESSAGE
+        else:
+            raise
+        st.session_state["registration_feedback"] = ("error", feedback_message)
     except sqlite3.Error as error:
         st.session_state["registration_feedback"] = (
             "error",
@@ -126,6 +147,68 @@ def _register_current_bag():
 
 def _clear_registration_feedback():
     st.session_state.pop("registration_feedback", None)
+
+
+def _validate_material_code_input():
+    st.session_state.pop("registration_focus_target", None)
+    code = st.session_state.get("material_code", "")
+    if code and not _is_valid_material_code(code):
+        st.session_state["material_code"] = ""
+        st.session_state["registration_feedback"] = (
+            "error",
+            INVALID_MATERIAL_CODE_MESSAGE,
+        )
+    elif code:
+        try:
+            material = database.find_material(code)
+        except sqlite3.Error as error:
+            st.session_state["material_code"] = ""
+            st.session_state["registration_feedback"] = (
+                "error",
+                f"Não foi possível consultar o material: {error}",
+            )
+        else:
+            if material is None:
+                st.session_state["material_code"] = ""
+                st.session_state["registration_feedback"] = (
+                    "error",
+                    INVALID_MATERIAL_CODE_MESSAGE,
+                )
+            else:
+                _clear_registration_feedback()
+                if material["active"]:
+                    st.session_state["registration_focus_target"] = "weight_kg"
+    else:
+        _clear_registration_feedback()
+
+
+def _validate_weight_input():
+    st.session_state.pop("registration_focus_target", None)
+    weight = st.session_state.get("weight_kg", "")
+    if _is_valid_weight(weight):
+        _clear_registration_feedback()
+        st.session_state["registration_focus_target"] = "label_id"
+    else:
+        _clear_registration_feedback()
+
+
+def _focus_registration_input():
+    target = st.session_state.pop("registration_focus_target", None)
+    if target not in {"weight_kg", "label_id"}:
+        return
+    st.html(
+        f"""
+        <script>
+          (() => {{
+            setTimeout(() => {{
+              const input = document.querySelector(".st-key-{target} input");
+              if (input) input.focus();
+            }}, 50);
+          }})();
+        </script>
+        """,
+        unsafe_allow_javascript=True,
+    )
 
 
 def _selected_history_records():
@@ -402,9 +485,8 @@ def _render_registration():
     code = st.text_input(
         "CÓDIGO DO MATERIAL",
         key="material_code",
-        max_chars=10,
+        on_change=_validate_material_code_input,
         help="Informe exatamente 10 dígitos numéricos.",
-        on_change=_clear_registration_feedback,
     )
     code_is_valid = _is_valid_material_code(code)
 
@@ -419,11 +501,11 @@ def _render_registration():
     if material_lookup_error:
         st.error(f"Não foi possível consultar o material: {material_lookup_error}")
     elif code and not code_is_valid:
-        st.error("CÓDIGO DO MATERIAL INVÁLIDO. Informe exatamente 10 dígitos numéricos.")
+        st.error(INVALID_MATERIAL_CODE_MESSAGE)
     elif code and material is None:
-        st.warning("MATERIAL NÃO CADASTRADO.")
+        st.error(INVALID_MATERIAL_CODE_MESSAGE)
     elif material and not material["active"]:
-        st.error("MATERIAL INATIVO. Solicite a ativação ao administrador.")
+        st.error(INVALID_MATERIAL_CODE_MESSAGE)
     elif material:
         with st.container(border=True):
             st.markdown(":green[:material/check_circle:] **MATERIAL IDENTIFICADO**")
@@ -435,26 +517,28 @@ def _render_registration():
     st.text_input(
         "PESO (KG)",
         key="weight_kg",
-        placeholder="Ex.: 1234,56",
-        help="Informe 4 dígitos, ponto ou vírgula e mais 2 dígitos.",
-        max_chars=7,
-        on_change=_clear_registration_feedback,
+        placeholder="Ex.: 1123.00 ou 1.149,00",
+        help="Use 4 dígitos e 2 decimais, com separador de milhar opcional.",
+        max_chars=9,
+        live="250ms",
+        on_change=_validate_weight_input,
     )
 
     st.text_input(
         "ID DA ETIQUETA",
         key="label_id",
         placeholder="Bipe o código de barras da etiqueta",
-        help="Informe 11 caracteres: 10 números e 1 letra em qualquer posição.",
-        max_chars=11,
+        help="Informe 10 ou 11 caracteres: somente números e exatamente 1 letra.",
         on_change=_clear_registration_feedback,
     )
+    _focus_registration_input()
+
     label_id = st.session_state.get("label_id", "").upper()
     label_id_is_valid = _is_valid_label_id(label_id)
     existing_label = None
     label_lookup_error = None
     if label_id and not label_id_is_valid:
-        st.error("ID DA ETIQUETA INVÁLIDO. Informe 11 caracteres: 10 números e 1 letra.")
+        st.error(INVALID_LABEL_ID_MESSAGE)
     elif label_id:
         try:
             if database.label_id_is_registered(label_id):
@@ -462,7 +546,7 @@ def _render_registration():
         except sqlite3.Error as error:
             label_lookup_error = error
     if existing_label:
-        st.error(f"ETIQUETA JÁ REGISTRADA. ID: {existing_label}. Não é possível duplicar.")
+        st.error(INVALID_LABEL_ID_MESSAGE)
     elif label_lookup_error:
         st.error(f"Não foi possível verificar o ID da etiqueta: {label_lookup_error}")
 
