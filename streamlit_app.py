@@ -192,6 +192,38 @@ def _validate_weight_input():
         _clear_registration_feedback()
 
 
+def _validate_label_id_input():
+    label_id = st.session_state.get("label_id", "")
+    if not label_id:
+        _clear_registration_feedback()
+        return
+
+    normalized_label_id = label_id.upper()
+    if not _is_valid_label_id(normalized_label_id):
+        st.session_state["label_id"] = ""
+        st.session_state["registration_feedback"] = (
+            "error",
+            INVALID_LABEL_ID_MESSAGE,
+        )
+        return
+
+    st.session_state["label_id"] = normalized_label_id
+    try:
+        is_registered = database.label_id_is_registered(normalized_label_id)
+    except sqlite3.Error:
+        _clear_registration_feedback()
+        return
+
+    if is_registered:
+        st.session_state["label_id"] = ""
+        st.session_state["registration_feedback"] = (
+            "error",
+            INVALID_LABEL_ID_MESSAGE,
+        )
+    else:
+        _clear_registration_feedback()
+
+
 def _focus_registration_input():
     target = st.session_state.pop("registration_focus_target", None)
     if target not in {"weight_kg", "label_id"}:
@@ -529,7 +561,7 @@ def _render_registration():
         key="label_id",
         placeholder="Bipe o código de barras da etiqueta",
         help="Informe 10 ou 11 caracteres: somente números e exatamente 1 letra.",
-        on_change=_clear_registration_feedback,
+        on_change=_validate_label_id_input,
     )
     _focus_registration_input()
 

@@ -67,6 +67,7 @@ class StreamlitAppTests(unittest.TestCase):
         self.assertEqual(database.query_bags()[0]["label_id"], "12345A67890")
 
         app.text_input(key="label_id").set_value("12345a67890").run()
+        self.assertEqual(app.session_state["label_id"], "")
         self.assertEqual(
             [error.value for error in app.error],
             ["ID DA ETIQUETA INVÁLIDO"],
@@ -130,10 +131,12 @@ class StreamlitAppTests(unittest.TestCase):
         app.text_input(key="material_code").set_value("4000000416").run()
         app.text_input(key="weight_kg").set_value("1234,56").run()
         app.text_input(key="label_id").set_value("12345678901").run()
+        self.assertEqual(app.session_state["label_id"], "")
         self.assertEqual([item.value for item in app.error], ["ID DA ETIQUETA INVÁLIDO"])
         self.assertTrue(app.button(key="register_bag_button").disabled)
 
         app.text_input(key="label_id").set_value("1234567890").run()
+        self.assertEqual(app.session_state["label_id"], "")
         self.assertEqual([item.value for item in app.error], ["ID DA ETIQUETA INVÁLIDO"])
         self.assertTrue(app.button(key="register_bag_button").disabled)
 
