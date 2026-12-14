@@ -302,6 +302,13 @@ class InventoryApplication:
                 foreground=MUTED,
             )
             return
+        if len(code) != 10:
+            self.material_card.configure(
+                text="Aguardando os 10 dígitos do código...",
+                background="#E8EDF3",
+                foreground=MUTED,
+            )
+            return
         material = database.find_material(code, self.db_path)
         if material is None:
             text = f"MATERIAL NÃO CADASTRADO\nCódigo recebido: {code}\nSolicite o cadastro ao administrador."
@@ -312,6 +319,7 @@ class InventoryApplication:
         else:
             text = f"MATERIAL IDENTIFICADO\n{material['description']}\nCategoria: {material['category']}"
             background, foreground = "#E8F5EC", GREEN
+            self.root.after(50, self.weight_entry.focus_set)
         self.material_card.configure(text=text, background=background, foreground=foreground)
 
     def _identify_material(self):

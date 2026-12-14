@@ -151,14 +151,23 @@ def _clear_registration_feedback():
 
 def _validate_material_code_input():
     st.session_state.pop("registration_focus_target", None)
-    code = st.session_state.get("material_code", "")
-    if code and not _is_valid_material_code(code):
+    code = str(st.session_state.get("material_code", "")).strip()
+    st.session_state["material_code"] = code
+    if code and len(code) > 10:
         st.session_state["material_code"] = ""
         st.session_state["registration_feedback"] = (
             "error",
             INVALID_MATERIAL_CODE_MESSAGE,
         )
-    elif code:
+        return
+    if code and len(code) == 10 and not _is_valid_material_code(code):
+        st.session_state["material_code"] = ""
+        st.session_state["registration_feedback"] = (
+            "error",
+            INVALID_MATERIAL_CODE_MESSAGE,
+        )
+        return
+    if code and len(code) == 10:
         try:
             material = database.find_material(code)
         except sqlite3.Error as error:
@@ -178,7 +187,7 @@ def _validate_material_code_input():
                 _clear_registration_feedback()
                 if material["active"]:
                     st.session_state["registration_focus_target"] = "weight_kg"
-    else:
+    elif not code:
         _clear_registration_feedback()
 
 
@@ -193,12 +202,15 @@ def _validate_weight_input():
 
 
 def _validate_label_id_input():
-    label_id = st.session_state.get("label_id", "")
+    label_id = str(st.session_state.get("label_id", "")).strip()
+    st.session_state["label_id"] = label_id
     if not label_id:
         _clear_registration_feedback()
         return
 
     normalized_label_id = label_id.upper()
+    if len(normalized_label_id) not in {10, 11}:
+        return
     if not _is_valid_label_id(normalized_label_id):
         st.session_state["label_id"] = ""
         st.session_state["registration_feedback"] = (
