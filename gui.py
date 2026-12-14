@@ -323,6 +323,15 @@ class InventoryApplication:
         self.material_card.configure(text=text, background=background, foreground=foreground)
 
     def _identify_material(self):
+        code = self.code_var.get().strip()
+        if code and len(code) < 10:
+            self.code_var.set("")
+            self.material_card.configure(
+                text="Bipe ou digite o código para identificar o material.",
+                background="#E8EDF3",
+                foreground=MUTED,
+            )
+            return
         self._on_code_changed()
 
     def _current_material_is_active(self):

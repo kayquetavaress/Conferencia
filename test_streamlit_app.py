@@ -122,7 +122,8 @@ class StreamlitAppTests(unittest.TestCase):
     def test_registration_requires_ten_digit_code_and_one_letter_in_label_id(self):
         app = self._run_app()
         app.text_input(key="material_code").set_value("400000416").run()
-        self.assertEqual([item.value for item in app.error], ["CÓDIGO DE MATERIAL ERRADO"])
+        self.assertEqual(app.session_state["material_code"], "")
+        self.assertEqual([item.value for item in app.error], [])
 
         app.text_input(key="material_code").set_value("400000041X").run()
         self.assertEqual(app.session_state["material_code"], "")
@@ -162,7 +163,15 @@ class StreamlitAppTests(unittest.TestCase):
 
         self.assertFalse(app.exception)
         self.assertEqual(app.session_state["material_code"], "")
-        self.assertEqual([item.value for item in app.error], ["CÓDIGO DE MATERIAL ERRADO"])
+        self.assertEqual([item.value for item in app.error], ["MATERIAL NÃO CADASTRADO"])
+
+    def test_short_material_barcode_is_cleared_without_error(self):
+        app = self._run_app()
+        app.text_input(key="material_code").set_value("400000416").run()
+
+        self.assertFalse(app.exception)
+        self.assertEqual(app.session_state["material_code"], "")
+        self.assertEqual([item.value for item in app.error], [])
 
     def test_admin_pages_use_default_password_without_database_password(self):
         self.assertFalse(database.has_admin_password())

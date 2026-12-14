@@ -15,6 +15,7 @@ from streamlit.errors import StreamlitSecretNotFoundError
 NEW_MATERIAL = "new"
 DEFAULT_ADMIN_PASSWORD = "10203040"
 INVALID_MATERIAL_CODE_MESSAGE = "CÓDIGO DE MATERIAL ERRADO"
+MATERIAL_NOT_REGISTERED_MESSAGE = "MATERIAL NÃO CADASTRADO"
 INVALID_LABEL_ID_MESSAGE = "ID DA ETIQUETA INVÁLIDO"
 INVALID_WEIGHT_MESSAGE = "PESO ERRADO"
 
@@ -153,6 +154,10 @@ def _validate_material_code_input():
     st.session_state.pop("registration_focus_target", None)
     code = str(st.session_state.get("material_code", "")).strip()
     st.session_state["material_code"] = code
+    if code and len(code) < 10:
+        st.session_state["material_code"] = ""
+        _clear_registration_feedback()
+        return
     if code and len(code) > 10:
         st.session_state["material_code"] = ""
         st.session_state["registration_feedback"] = (
@@ -181,7 +186,7 @@ def _validate_material_code_input():
                 st.session_state["material_code"] = ""
                 st.session_state["registration_feedback"] = (
                     "error",
-                    INVALID_MATERIAL_CODE_MESSAGE,
+                    MATERIAL_NOT_REGISTERED_MESSAGE,
                 )
             else:
                 _clear_registration_feedback()
