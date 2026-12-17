@@ -131,7 +131,7 @@ class StreamlitAppTests(unittest.TestCase):
             ["1123.00", "1149.00", "917.50", "917.50"],
         )
 
-    def test_registration_requires_ten_digit_code_and_one_letter_in_label_id(self):
+    def test_registration_requires_ten_digit_code_and_at_least_one_letter_in_label_id(self):
         app = self._run_app()
         app.text_input(key="material_code").set_value("400000416").run()
         self.assertEqual(app.session_state["material_code"], "")
@@ -160,12 +160,15 @@ class StreamlitAppTests(unittest.TestCase):
         self.assertEqual(len(database.query_bags()), 1)
         self.assertEqual(database.query_bags()[0]["label_id"], "A1234567890")
 
-    def test_label_id_accepts_11_to_15_characters_with_one_letter(self):
+    def test_label_id_accepts_11_to_15_characters_with_letters(self):
         app = self._run_app()
         app.text_input(key="material_code").set_value("4000000416").run()
         app.text_input(key="weight_kg").set_value("1234,56").run()
 
         app.text_input(key="label_id").set_value("123456789A12").run()
+        self.assertFalse(app.button(key="register_bag_button").disabled)
+
+        app.text_input(key="label_id").set_value("12AB456789012").run()
         self.assertFalse(app.button(key="register_bag_button").disabled)
 
         app.text_input(key="label_id").set_value("123456789A123456").run()

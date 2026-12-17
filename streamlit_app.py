@@ -48,7 +48,7 @@ def _is_valid_label_id(value):
     normalized = value.upper()
     return bool(re.fullmatch(r"[A-Z0-9]{11,15}", normalized)) and sum(
         character.isalpha() for character in normalized
-    ) == 1
+    ) >= 1
 
 
 def _is_valid_weight(value):
@@ -548,7 +548,6 @@ def _render_registration():
         "CÓDIGO DO MATERIAL",
         key="material_code",
         on_change=_validate_material_code_input,
-        help="Informe exatamente 10 dígitos numéricos.",
     )
     code_is_valid = _is_valid_material_code(code)
 
@@ -573,9 +572,6 @@ def _render_registration():
             st.markdown(":green[:material/check_circle:] **MATERIAL IDENTIFICADO**")
             st.markdown(f"**{material['description']}**")
             st.caption(f"Categoria: {material['category']}")
-    else:
-        st.caption("O material será identificado após informar ou bipar o código.")
-
     st.text_input(
         "PESO (KG)",
         key="weight_kg",
@@ -590,7 +586,7 @@ def _render_registration():
         "ID DA ETIQUETA",
         key="label_id",
         placeholder="Bipe o código de barras da etiqueta",
-        help="Informe 11 a 15 caracteres: somente números e exatamente 1 letra.",
+        help="Informe 11 a 15 caracteres, contendo números e pelo menos 1 letra.",
         on_change=_validate_label_id_input,
         live="250ms",
     )

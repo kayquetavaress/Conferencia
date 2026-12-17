@@ -349,7 +349,7 @@ class InventoryApplication:
         if 11 <= len(label_id) <= 15:
             is_valid = (
                 re.fullmatch(r"[A-Z0-9]{11,15}", label_id) is not None
-                and sum(character.isalpha() for character in label_id) == 1
+                and sum(character.isalpha() for character in label_id) >= 1
             )
             if is_valid:
                 self.label_id_var.set(label_id)
