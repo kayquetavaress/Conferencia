@@ -79,7 +79,7 @@ class StreamlitAppTests(unittest.TestCase):
             any("COMPOSTO PÓ ROSCAVEL" in item.value for item in app.markdown)
         )
 
-    def test_registration_requires_four_digits_and_two_decimal_digits(self):
+    def test_registration_accepts_one_to_four_integer_digits_in_weight(self):
         app = self._run_app()
         app.text_input(key="material_code").set_value("4000000416").run()
         app.text_input(key="weight_kg").set_value("1234.56").run()
@@ -96,8 +96,8 @@ class StreamlitAppTests(unittest.TestCase):
         app.button(key="register_bag_button").click().run()
 
         self.assertFalse(app.exception)
-        self.assertEqual(len(database.query_bags()), 1)
-        self.assertEqual([item.value for item in app.error], ["PESO ERRADO"])
+        self.assertEqual(len(database.query_bags()), 2)
+        self.assertIn("123.45", [record["weight"] for record in database.query_bags()])
 
     def test_weight_accepts_both_requested_formats(self):
         app = self._run_app()
@@ -114,9 +114,21 @@ class StreamlitAppTests(unittest.TestCase):
         app.button(key="register_bag_button").click().run()
 
         self.assertFalse(app.exception)
+        app.text_input(key="material_code").set_value("4000000416").run()
+        app.text_input(key="weight_kg").set_value("917.50").run()
+        app.text_input(key="label_id").set_value("91750A12345").run()
+        app.button(key="register_bag_button").click().run()
+
+        self.assertFalse(app.exception)
+        app.text_input(key="material_code").set_value("4000000416").run()
+        app.text_input(key="weight_kg").set_value("917,50").run()
+        app.text_input(key="label_id").set_value("91750B12345").run()
+        app.button(key="register_bag_button").click().run()
+
+        self.assertFalse(app.exception)
         self.assertEqual(
             sorted(record["weight"] for record in database.query_bags()),
-            ["1123.00", "1149.00"],
+            ["1123.00", "1149.00", "917.50", "917.50"],
         )
 
     def test_registration_requires_ten_digit_code_and_one_letter_in_label_id(self):

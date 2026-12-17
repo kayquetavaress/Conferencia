@@ -116,6 +116,7 @@ class InventoryApplication:
         self.weight_var = tk.StringVar()
         self.weight_entry = ttk.Entry(self.entry_tab, textvariable=self.weight_var)
         self.weight_entry.pack(fill="x", pady=(6, 10))
+        self.weight_var.trace_add("write", self._on_weight_changed)
 
         ttk.Label(self.entry_tab, text="ID DA ETIQUETA", style="Field.TLabel").pack(anchor="w")
         self.label_id_var = tk.StringVar()
@@ -323,6 +324,17 @@ class InventoryApplication:
             background, foreground = "#E8F5EC", GREEN
             self.root.after(50, self.weight_entry.focus_set)
         self.material_card.configure(text=text, background=background, foreground=foreground)
+
+    def _on_weight_changed(self, *_args):
+        weight = self.weight_var.get().strip()
+        is_valid = bool(
+            re.fullmatch(
+                r"(?:[0-9]{1,4}[.,][0-9]{2}|[0-9]\.[0-9]{3}[.,][0-9]{2}|[0-9],[0-9]{3}\.[0-9]{2})",
+                weight,
+            )
+        )
+        if is_valid:
+            self.root.after(50, self.label_id_entry.focus_set)
 
     def _on_label_id_changed(self, *_args):
         label_id = self.label_id_var.get().strip().upper()

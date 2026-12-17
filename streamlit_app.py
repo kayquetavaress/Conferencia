@@ -54,7 +54,7 @@ def _is_valid_label_id(value):
 def _is_valid_weight(value):
     return bool(
         re.fullmatch(
-            r"(?:[0-9]{4}[.,][0-9]{2}|[0-9]\.[0-9]{3},[0-9]{2}|[0-9],[0-9]{3}\.[0-9]{2})",
+            r"(?:[0-9]{1,4}[.,][0-9]{2}|[0-9]\.[0-9]{3}[.,][0-9]{2}|[0-9],[0-9]{3}\.[0-9]{2})",
             value,
         )
     )
@@ -579,8 +579,8 @@ def _render_registration():
     st.text_input(
         "PESO (KG)",
         key="weight_kg",
-        placeholder="Ex.: 1123.00 ou 1.149,00",
-        help="Use 4 dígitos e 2 decimais, com separador de milhar opcional.",
+        placeholder="Ex.: 917.50, 917,50 ou 1.149,00",
+        help="Use de 1 a 4 dígitos inteiros e 2 decimais.",
         max_chars=9,
         live="250ms",
         on_change=_validate_weight_input,
