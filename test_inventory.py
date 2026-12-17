@@ -35,6 +35,8 @@ class InventoryTests(unittest.TestCase):
             "4000001330": "COMPOSTO MOÍDO PVC MARROM",
             "4000001733": "COMPOSTO PÓ TELHA INCOLOR",
             "4000001821": "COMPOSTO PÓ PVC BEGE TUBO R",
+            "4000001102": "COMPOSTO MICRONIZADO PVC PRETO EXTRUSÃO",
+            "4000001391": "COMPOSTO PÓ PVC TELHA LEITOSA",
         }
         self.assertEqual(len(materials), len(expected_materials))
         self.assertEqual(

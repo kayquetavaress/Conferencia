@@ -1,4 +1,5 @@
 import os
+import re
 import sqlite3
 import tkinter as tk
 from datetime import datetime
@@ -120,6 +121,7 @@ class InventoryApplication:
         self.label_id_var = tk.StringVar()
         self.label_id_entry = ttk.Entry(self.entry_tab, textvariable=self.label_id_var)
         self.label_id_entry.pack(fill="x", pady=(6, 10))
+        self.label_id_var.trace_add("write", self._on_label_id_changed)
 
         self.ready_card = tk.Label(
             self.entry_tab,
@@ -321,6 +323,26 @@ class InventoryApplication:
             background, foreground = "#E8F5EC", GREEN
             self.root.after(50, self.weight_entry.focus_set)
         self.material_card.configure(text=text, background=background, foreground=foreground)
+
+    def _on_label_id_changed(self, *_args):
+        label_id = self.label_id_var.get().strip().upper()
+        if len(label_id) > 15:
+            self.label_id_var.set("")
+            self.entry_message.configure(
+                text="ID DA ETIQUETA INVÁLIDO",
+                background="#FDECEC",
+                foreground=RED,
+            )
+            return
+        if 11 <= len(label_id) <= 15:
+            is_valid = (
+                re.fullmatch(r"[A-Z0-9]{11,15}", label_id) is not None
+                and sum(character.isalpha() for character in label_id) == 1
+            )
+            if is_valid:
+                self.label_id_var.set(label_id)
+                self._set_ready_message()
+                self.root.after(50, self.register_button.focus_set)
 
     def _identify_material(self):
         code = self.code_var.get().strip()

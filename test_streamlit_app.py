@@ -104,7 +104,7 @@ class StreamlitAppTests(unittest.TestCase):
         app.text_input(key="material_code").set_value("4000000416").run()
 
         app.text_input(key="weight_kg").set_value("1123.00").run()
-        app.text_input(key="label_id").set_value("123456789A").run()
+        app.text_input(key="label_id").set_value("123456789A1").run()
         app.button(key="register_bag_button").click().run()
 
         self.assertFalse(app.exception)
@@ -137,17 +137,28 @@ class StreamlitAppTests(unittest.TestCase):
         self.assertTrue(app.button(key="register_bag_button").disabled)
 
         app.text_input(key="label_id").set_value("1234567890").run()
-        self.assertEqual(app.session_state["label_id"], "")
-        self.assertEqual([item.value for item in app.error], ["ID DA ETIQUETA INVÁLIDO"])
+        self.assertEqual(app.session_state["label_id"], "1234567890")
         self.assertTrue(app.button(key="register_bag_button").disabled)
 
-        app.text_input(key="label_id").set_value("A123456789").run()
+        app.text_input(key="label_id").set_value("A1234567890").run()
         self.assertFalse(app.button(key="register_bag_button").disabled)
         app.button(key="register_bag_button").click().run()
 
         self.assertFalse(app.exception)
         self.assertEqual(len(database.query_bags()), 1)
-        self.assertEqual(database.query_bags()[0]["label_id"], "A123456789")
+        self.assertEqual(database.query_bags()[0]["label_id"], "A1234567890")
+
+    def test_label_id_accepts_11_to_15_characters_with_one_letter(self):
+        app = self._run_app()
+        app.text_input(key="material_code").set_value("4000000416").run()
+        app.text_input(key="weight_kg").set_value("1234,56").run()
+
+        app.text_input(key="label_id").set_value("123456789A12").run()
+        self.assertFalse(app.button(key="register_bag_button").disabled)
+
+        app.text_input(key="label_id").set_value("123456789A123456").run()
+        self.assertEqual(app.session_state["label_id"], "")
+        self.assertEqual([item.value for item in app.error], ["ID DA ETIQUETA INVÁLIDO"])
 
     def test_invalid_barcode_does_not_remain_in_material_code_field(self):
         app = self._run_app()
