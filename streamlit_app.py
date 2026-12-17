@@ -259,23 +259,11 @@ def _validate_label_id_input():
     normalized_label_id = label_id.upper()
     if _admin_is_authenticated():
         st.session_state["label_id"] = normalized_label_id
-        try:
-            is_registered = database.label_id_is_registered(normalized_label_id)
-        except sqlite3.Error:
-            _clear_registration_feedback()
-            return
-        if is_registered:
-            st.session_state["label_id"] = ""
-            st.session_state["registration_feedback"] = (
-                "error",
-                INVALID_LABEL_ID_MESSAGE,
-            )
-        else:
-            _clear_registration_feedback()
-            material_code = st.session_state.get("material_code", "")
-            weight = st.session_state.get("weight_kg", "")
-            if material_code and weight:
-                st.session_state["registration_focus_target"] = "register_bag_button"
+        _clear_registration_feedback()
+        material_code = st.session_state.get("material_code", "")
+        weight = st.session_state.get("weight_kg", "")
+        if material_code and weight:
+            st.session_state["registration_focus_target"] = "register_bag_button"
         return
     if len(normalized_label_id) < 11:
         return
@@ -671,7 +659,8 @@ def _render_registration():
         except sqlite3.Error as error:
             label_lookup_error = error
     if existing_label:
-        st.error(INVALID_LABEL_ID_MESSAGE)
+        if not admin_mode:
+            st.error(INVALID_LABEL_ID_MESSAGE)
     elif label_lookup_error:
         st.error(f"Não foi possível verificar o ID da etiqueta: {label_lookup_error}")
 
@@ -692,7 +681,7 @@ def _render_registration():
             or not code_is_valid
             or not label_id_is_valid
             or not weight_is_valid
-            or bool(existing_label)
+            or (bool(existing_label) and not admin_mode)
             or bool(label_lookup_error)
         ),
         width="stretch",
