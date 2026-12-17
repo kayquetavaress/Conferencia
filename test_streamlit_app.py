@@ -252,6 +252,25 @@ class StreamlitAppTests(unittest.TestCase):
             "QUALQUER-INFORMAÇÃO#!",
         )
 
+    def test_admin_registration_allows_duplicate_label_without_error(self):
+        app = self._run_app()
+        app.text_input(key="admin_password").set_value("10203040")
+        app.form_submit_button(key="admin_login_submit").click().run()
+
+        app.text_input(key="material_code").set_value("codigo-livre").run()
+        app.text_input(key="weight_kg").set_value("peso-livre").run()
+        app.text_input(key="label_id").set_value("ETIQ-LIVRE").run()
+        app.button(key="register_bag_button").click().run()
+
+        app.text_input(key="material_code").set_value("codigo-livre").run()
+        app.text_input(key="weight_kg").set_value("peso-livre").run()
+        app.text_input(key="label_id").set_value("ETIQ-LIVRE").run()
+        app.button(key="register_bag_button").click().run()
+
+        self.assertFalse(app.exception)
+        self.assertEqual(len(database.query_bags()), 2)
+        self.assertEqual([item.value for item in app.error], [])
+
         app.segmented_control(key="app_page").set_value("Histórico").run()
         self.assertFalse(app.exception)
         self.assertTrue(app.dataframe)

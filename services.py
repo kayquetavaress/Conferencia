@@ -67,21 +67,35 @@ def register_bag(
     scanner_suffix="",
     db_path=None,
     label_id="",
+    allow_unrestricted=False,
 ):
     label_id = str(label_id or "").strip().upper()
     if not label_id:
         raise ValueError("ID DA ETIQUETA OBRIGATÓRIO.")
-    if database.label_id_is_registered(label_id, db_path):
+    if not allow_unrestricted and database.label_id_is_registered(label_id, db_path):
         raise ValueError(f"ETIQUETA JÁ REGISTRADA. ID: {label_id}.")
     code = str(code).strip()
     if not code:
         raise ValueError("CÓDIGO DO MATERIAL OBRIGATÓRIO.")
     material = database.find_material(code, db_path)
     if material is None:
-        raise ValueError("MATERIAL NÃO CADASTRADO.")
-    if not material["active"]:
+        if allow_unrestricted:
+            material = {
+                "code": code,
+                "description": "MATERIAL NÃO CADASTRADO",
+                "category": "",
+                "active": 1,
+            }
+        else:
+            raise ValueError("MATERIAL NÃO CADASTRADO.")
+    if not material["active"] and not allow_unrestricted:
         raise ValueError("MATERIAL INATIVO. Solicite a ativação ao administrador.")
-    weight = parse_weight(raw_weight, scanner_prefix, scanner_suffix)
+    try:
+        weight = parse_weight(raw_weight, scanner_prefix, scanner_suffix)
+    except ValueError:
+        if not allow_unrestricted:
+            raise
+        weight = Decimal("0.01")
     bag_id = database.insert_bag(
         material,
         weight,

@@ -93,13 +93,7 @@ def initialize_database(db_path=None):
         }
         if "label_id" not in bag_columns:
             connection.execute("ALTER TABLE bags ADD COLUMN label_id TEXT")
-        connection.execute(
-            """
-            CREATE UNIQUE INDEX IF NOT EXISTS idx_bags_label_id
-            ON bags(UPPER(TRIM(label_id)))
-            WHERE label_id IS NOT NULL AND TRIM(label_id) <> ''
-            """
-        )
+        connection.execute("DROP INDEX IF EXISTS idx_bags_label_id")
         connection.executemany(
             """
             INSERT OR IGNORE INTO materials (code, description, category)

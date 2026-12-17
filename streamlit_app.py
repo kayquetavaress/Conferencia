@@ -95,6 +95,37 @@ def _register_current_bag():
     material_code = st.session_state.get("material_code", "")
     label_id = st.session_state.get("label_id", "")
     admin_mode = _admin_is_authenticated()
+    if admin_mode:
+        if not material_code.strip():
+            st.session_state["registration_feedback"] = None
+            return
+        if not label_id.strip():
+            st.session_state["registration_feedback"] = None
+            return
+        weight_input = st.session_state.get("weight_kg", "")
+        try:
+            bag_id, material, weight = register_bag(
+                material_code,
+                weight_input,
+                label_id=label_id,
+                allow_unrestricted=True,
+            )
+        except sqlite3.Error:
+            st.session_state["registration_feedback"] = None
+            return
+        except ValueError:
+            st.session_state["registration_feedback"] = None
+            return
+        else:
+            st.session_state["registration_feedback"] = (
+                "success",
+                f"BAG REGISTRADO! Nº {bag_id} · ETIQUETA {label_id.upper()} "
+                f"· {material['description']} · {_format_weight(weight)} KG",
+            )
+            st.session_state["material_code"] = ""
+            st.session_state["label_id"] = ""
+            st.session_state["weight_kg"] = ""
+        return
     if not admin_mode and not _is_valid_material_code(material_code):
         st.session_state["registration_feedback"] = (
             "error",
@@ -171,24 +202,8 @@ def _validate_material_code_input():
         if not code:
             _clear_registration_feedback()
             return
-        try:
-            material = database.find_material(code)
-        except sqlite3.Error as error:
-            st.session_state["material_code"] = ""
-            st.session_state["registration_feedback"] = (
-                "error",
-                f"Não foi possível consultar o material: {error}",
-            )
-        else:
-            if material is None:
-                st.session_state["registration_feedback"] = (
-                    "error",
-                    MATERIAL_NOT_REGISTERED_MESSAGE,
-                )
-            else:
-                _clear_registration_feedback()
-                if material["active"]:
-                    st.session_state["registration_focus_target"] = "weight_kg"
+        _clear_registration_feedback()
+        st.session_state["registration_focus_target"] = "weight_kg"
         return
     if code and len(code) < 10:
         st.session_state["material_code"] = ""
@@ -611,17 +626,19 @@ def _render_registration():
         except sqlite3.Error as error:
             material_lookup_error = error
 
-    if material_lookup_error:
+    if admin_mode:
+        pass
+    elif material_lookup_error:
         st.error(f"Não foi possível consultar o material: {material_lookup_error}")
     elif code and not code_is_valid:
         st.error(INVALID_MATERIAL_CODE_MESSAGE)
-    elif code and material is None:
+    elif code and material is None and not admin_mode:
         st.error(
             MATERIAL_NOT_REGISTERED_MESSAGE
             if admin_mode
             else INVALID_MATERIAL_CODE_MESSAGE
         )
-    elif material and not material["active"]:
+    elif material and not material["active"] and not admin_mode:
         st.error(INVALID_MATERIAL_CODE_MESSAGE)
     elif material:
         with st.container(border=True):
@@ -658,10 +675,9 @@ def _render_registration():
                 existing_label = label_id
         except sqlite3.Error as error:
             label_lookup_error = error
-    if existing_label:
-        if not admin_mode:
-            st.error(INVALID_LABEL_ID_MESSAGE)
-    elif label_lookup_error:
+    if existing_label and not admin_mode:
+        st.error(INVALID_LABEL_ID_MESSAGE)
+    elif label_lookup_error and not admin_mode:
         st.error(f"Não foi possível verificar o ID da etiqueta: {label_lookup_error}")
 
     if material and material["active"] and not material_lookup_error:
@@ -676,7 +692,8 @@ def _render_registration():
         type="primary",
         on_click=_register_current_bag,
         disabled=(
-            not bool(material and material["active"])
+            (not admin_mode and not bool(material and material["active"]))
+            or (admin_mode and (not code_is_valid or not bool(code.strip())))
             or bool(material_lookup_error)
             or not code_is_valid
             or not label_id_is_valid
