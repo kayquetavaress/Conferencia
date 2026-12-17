@@ -94,20 +94,33 @@ def _logout_admin():
 def _register_current_bag():
     material_code = st.session_state.get("material_code", "")
     label_id = st.session_state.get("label_id", "")
-    if not _is_valid_material_code(material_code):
+    admin_mode = _admin_is_authenticated()
+    if not admin_mode and not _is_valid_material_code(material_code):
         st.session_state["registration_feedback"] = (
             "error",
             INVALID_MATERIAL_CODE_MESSAGE,
         )
         return
-    if not _is_valid_label_id(label_id):
+    if not material_code.strip():
+        st.session_state["registration_feedback"] = (
+            "error",
+            INVALID_MATERIAL_CODE_MESSAGE,
+        )
+        return
+    if not admin_mode and not _is_valid_label_id(label_id):
+        st.session_state["registration_feedback"] = (
+            "error",
+            INVALID_LABEL_ID_MESSAGE,
+        )
+        return
+    if not label_id.strip():
         st.session_state["registration_feedback"] = (
             "error",
             INVALID_LABEL_ID_MESSAGE,
         )
         return
     weight_input = st.session_state.get("weight_kg", "")
-    if not _is_valid_weight(weight_input):
+    if not admin_mode and not _is_valid_weight(weight_input):
         st.session_state["registration_feedback"] = (
             "error",
             INVALID_WEIGHT_MESSAGE,
@@ -154,6 +167,29 @@ def _validate_material_code_input():
     st.session_state.pop("registration_focus_target", None)
     code = str(st.session_state.get("material_code", "")).strip()
     st.session_state["material_code"] = code
+    if _admin_is_authenticated():
+        if not code:
+            _clear_registration_feedback()
+            return
+        try:
+            material = database.find_material(code)
+        except sqlite3.Error as error:
+            st.session_state["material_code"] = ""
+            st.session_state["registration_feedback"] = (
+                "error",
+                f"Não foi possível consultar o material: {error}",
+            )
+        else:
+            if material is None:
+                st.session_state["registration_feedback"] = (
+                    "error",
+                    MATERIAL_NOT_REGISTERED_MESSAGE,
+                )
+            else:
+                _clear_registration_feedback()
+                if material["active"]:
+                    st.session_state["registration_focus_target"] = "weight_kg"
+        return
     if code and len(code) < 10:
         st.session_state["material_code"] = ""
         _clear_registration_feedback()
@@ -199,6 +235,13 @@ def _validate_material_code_input():
 def _validate_weight_input():
     st.session_state.pop("registration_focus_target", None)
     weight = st.session_state.get("weight_kg", "")
+    if _admin_is_authenticated():
+        if weight:
+            _clear_registration_feedback()
+            st.session_state["registration_focus_target"] = "label_id"
+        else:
+            _clear_registration_feedback()
+        return
     if _is_valid_weight(weight):
         _clear_registration_feedback()
         st.session_state["registration_focus_target"] = "label_id"
@@ -214,6 +257,26 @@ def _validate_label_id_input():
         return
 
     normalized_label_id = label_id.upper()
+    if _admin_is_authenticated():
+        st.session_state["label_id"] = normalized_label_id
+        try:
+            is_registered = database.label_id_is_registered(normalized_label_id)
+        except sqlite3.Error:
+            _clear_registration_feedback()
+            return
+        if is_registered:
+            st.session_state["label_id"] = ""
+            st.session_state["registration_feedback"] = (
+                "error",
+                INVALID_LABEL_ID_MESSAGE,
+            )
+        else:
+            _clear_registration_feedback()
+            material_code = st.session_state.get("material_code", "")
+            weight = st.session_state.get("weight_kg", "")
+            if material_code and weight:
+                st.session_state["registration_focus_target"] = "register_bag_button"
+        return
     if len(normalized_label_id) < 11:
         return
     if len(normalized_label_id) > 15:
@@ -549,7 +612,8 @@ def _render_registration():
         key="material_code",
         on_change=_validate_material_code_input,
     )
-    code_is_valid = _is_valid_material_code(code)
+    admin_mode = _admin_is_authenticated()
+    code_is_valid = bool(code.strip()) if admin_mode else _is_valid_material_code(code)
 
     material = None
     material_lookup_error = None
@@ -564,7 +628,11 @@ def _render_registration():
     elif code and not code_is_valid:
         st.error(INVALID_MATERIAL_CODE_MESSAGE)
     elif code and material is None:
-        st.error(INVALID_MATERIAL_CODE_MESSAGE)
+        st.error(
+            MATERIAL_NOT_REGISTERED_MESSAGE
+            if admin_mode
+            else INVALID_MATERIAL_CODE_MESSAGE
+        )
     elif material and not material["active"]:
         st.error(INVALID_MATERIAL_CODE_MESSAGE)
     elif material:
@@ -575,25 +643,23 @@ def _render_registration():
     st.text_input(
         "PESO (KG)",
         key="weight_kg",
-        placeholder="Ex.: 917.50, 917,50 ou 1.149,00",
-        help="Use de 1 a 4 dígitos inteiros e 2 decimais.",
         max_chars=9,
         live="250ms",
         on_change=_validate_weight_input,
     )
+    weight_input = st.session_state.get("weight_kg", "")
+    weight_is_valid = bool(weight_input.strip()) if admin_mode else _is_valid_weight(weight_input)
 
     st.text_input(
         "ID DA ETIQUETA",
         key="label_id",
-        placeholder="Bipe o código de barras da etiqueta",
-        help="Informe 11 a 15 caracteres, contendo números e pelo menos 1 letra.",
         on_change=_validate_label_id_input,
         live="250ms",
     )
     _focus_registration_input()
 
     label_id = st.session_state.get("label_id", "").upper()
-    label_id_is_valid = _is_valid_label_id(label_id)
+    label_id_is_valid = bool(label_id.strip()) if admin_mode else _is_valid_label_id(label_id)
     existing_label = None
     label_lookup_error = None
     if label_id and not label_id_is_valid:
@@ -625,6 +691,7 @@ def _render_registration():
             or bool(material_lookup_error)
             or not code_is_valid
             or not label_id_is_valid
+            or not weight_is_valid
             or bool(existing_label)
             or bool(label_lookup_error)
         ),

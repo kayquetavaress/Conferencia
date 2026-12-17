@@ -233,14 +233,21 @@ class StreamlitAppTests(unittest.TestCase):
             any(material["code"] == "4000000999" for material in database.list_materials())
         )
 
-        app.button(key="toggle_material_button").click().run()
+    def test_admin_can_enter_registration_values_manually(self):
+        app = self._run_app()
+        app.text_input(key="admin_password").set_value("10203040")
+        app.form_submit_button(key="admin_login_submit").click().run()
+
+        app.text_input(key="material_code").set_value("4000000416").run()
+        app.text_input(key="weight_kg").set_value("917.50").run()
+        app.text_input(key="label_id").set_value("12345678").run()
+
+        self.assertFalse(app.button(key="register_bag_button").disabled)
+        app.button(key="register_bag_button").click().run()
+
         self.assertFalse(app.exception)
-        saved_material = next(
-            material
-            for material in database.list_materials()
-            if material["code"] == "4000000999"
-        )
-        self.assertEqual(saved_material["active"], 0)
+        self.assertEqual(len(database.query_bags()), 1)
+        self.assertEqual(database.query_bags()[0]["label_id"], "12345678")
 
         app.segmented_control(key="app_page").set_value("Histórico").run()
         self.assertFalse(app.exception)
