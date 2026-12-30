@@ -149,21 +149,25 @@ class StreamlitAppTests(unittest.TestCase):
         self.assertTrue(app.button(key="register_bag_button").disabled)
 
         app.text_input(key="label_id").set_value("1234567890").run()
-        self.assertEqual(app.session_state["label_id"], "1234567890")
+        self.assertEqual(app.session_state["label_id"], "")
+        self.assertEqual([item.value for item in app.error], ["ID DA ETIQUETA INVÁLIDO"])
         self.assertTrue(app.button(key="register_bag_button").disabled)
 
-        app.text_input(key="label_id").set_value("A1234567890").run()
+        app.text_input(key="label_id").set_value("I000529426").run()
         self.assertFalse(app.button(key="register_bag_button").disabled)
         app.button(key="register_bag_button").click().run()
 
         self.assertFalse(app.exception)
         self.assertEqual(len(database.query_bags()), 1)
-        self.assertEqual(database.query_bags()[0]["label_id"], "A1234567890")
+        self.assertEqual(database.query_bags()[0]["label_id"], "I000529426")
 
-    def test_label_id_accepts_11_to_15_characters_with_letters(self):
+    def test_label_id_accepts_10_to_15_characters_with_letters(self):
         app = self._run_app()
         app.text_input(key="material_code").set_value("4000000416").run()
         app.text_input(key="weight_kg").set_value("1234,56").run()
+
+        app.text_input(key="label_id").set_value("I000529426").run()
+        self.assertFalse(app.button(key="register_bag_button").disabled)
 
         app.text_input(key="label_id").set_value("123456789A12").run()
         self.assertFalse(app.button(key="register_bag_button").disabled)

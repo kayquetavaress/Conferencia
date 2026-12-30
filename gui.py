@@ -307,7 +307,7 @@ class InventoryApplication:
             return
         if len(code) != 10:
             self.material_card.configure(
-                text="Aguardando os 10 dígitos do código...",
+                text="",
                 background="#E8EDF3",
                 foreground=MUTED,
             )
@@ -346,9 +346,9 @@ class InventoryApplication:
                 foreground=RED,
             )
             return
-        if 11 <= len(label_id) <= 15:
+        if 10 <= len(label_id) <= 15:
             is_valid = (
-                re.fullmatch(r"[A-Z0-9]{11,15}", label_id) is not None
+                re.fullmatch(r"[A-Z0-9]{10,15}", label_id) is not None
                 and sum(character.isalpha() for character in label_id) >= 1
             )
             if is_valid:

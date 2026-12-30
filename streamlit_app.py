@@ -46,7 +46,7 @@ def _is_valid_material_code(value):
 
 def _is_valid_label_id(value):
     normalized = value.upper()
-    return bool(re.fullmatch(r"[A-Z0-9]{11,15}", normalized)) and sum(
+    return bool(re.fullmatch(r"[A-Z0-9]{10,15}", normalized)) and sum(
         character.isalpha() for character in normalized
     ) >= 1
 
@@ -280,7 +280,7 @@ def _validate_label_id_input():
         if material_code and weight:
             st.session_state["registration_focus_target"] = "register_bag_button"
         return
-    if len(normalized_label_id) < 11:
+    if len(normalized_label_id) < 10:
         return
     if len(normalized_label_id) > 15:
         st.session_state["label_id"] = ""
@@ -658,6 +658,7 @@ def _render_registration():
     st.text_input(
         "ID DA ETIQUETA",
         key="label_id",
+        placeholder="Ex.: I000529426",
         on_change=_validate_label_id_input,
         live="250ms",
     )
