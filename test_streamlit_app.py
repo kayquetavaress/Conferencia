@@ -135,7 +135,7 @@ class StreamlitAppTests(unittest.TestCase):
         app = self._run_app()
         app.text_input(key="material_code").set_value("400000416").run()
         self.assertEqual(app.session_state["material_code"], "")
-        self.assertEqual([item.value for item in app.error], [])
+        self.assertEqual([item.value for item in app.error], ["CÓDIGO DE MATERIAL ERRADO"])
 
         app.text_input(key="material_code").set_value("400000041X").run()
         self.assertEqual(app.session_state["material_code"], "")
@@ -195,13 +195,13 @@ class StreamlitAppTests(unittest.TestCase):
         self.assertEqual(app.session_state["material_code"], "")
         self.assertEqual([item.value for item in app.error], ["MATERIAL NÃO CADASTRADO"])
 
-    def test_short_material_barcode_is_cleared_without_error(self):
+    def test_short_material_barcode_is_cleared_with_invalid_code_message(self):
         app = self._run_app()
         app.text_input(key="material_code").set_value("400000416").run()
 
         self.assertFalse(app.exception)
         self.assertEqual(app.session_state["material_code"], "")
-        self.assertEqual([item.value for item in app.error], [])
+        self.assertEqual([item.value for item in app.error], ["CÓDIGO DE MATERIAL ERRADO"])
 
     def test_admin_pages_use_default_password_without_database_password(self):
         self.assertFalse(database.has_admin_password())

@@ -207,7 +207,10 @@ def _validate_material_code_input():
         return
     if code and len(code) < 10:
         st.session_state["material_code"] = ""
-        _clear_registration_feedback()
+        st.session_state["registration_feedback"] = (
+            "error",
+            INVALID_MATERIAL_CODE_MESSAGE,
+        )
         return
     if code and len(code) > 10:
         st.session_state["material_code"] = ""

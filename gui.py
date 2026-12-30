@@ -358,13 +358,14 @@ class InventoryApplication:
 
     def _identify_material(self):
         code = self.code_var.get().strip()
-        if code and len(code) < 10:
+        if code and not re.fullmatch(r"[0-9]{10}", code):
             self.code_var.set("")
             self.material_card.configure(
                 text="Bipe ou digite o código para identificar o material.",
                 background="#E8EDF3",
                 foreground=MUTED,
             )
+            self._show_entry_message("CÓDIGO DE MATERIAL ERRADO", False)
             return
         self._on_code_changed()
 
